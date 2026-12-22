@@ -1,0 +1,26 @@
+{
+  "_说明": "复制本文件为 config.json 后填写外部服务密钥。留空则自动使用内置演示数据/降级方案，不影响基础功能。config.json 已加入 .gitignore，不会被提交。",
+
+  "tmdb": {
+    "_说明": "TMDB API key，用于把'漫威/喜剧/指环王'等条件解析成具体片单。免费申请: https://www.themoviedb.org/settings/api",
+    "api_key": "",
+    "language": "zh-CN"
+  },
+
+  "subtitle": {
+    "_说明": "OpenSubtitles API key，用于联网下载片单中每部片的字幕。也可换其他字幕源。",
+    "provider": "opensubtitles",
+    "api_key": "",
+    "user_agent": "CineFinder/0.2"
+  },
+
+  "embedding": {
+    "_说明": "大模型 embedding API。任何 OpenAI 兼容的 /embeddings 接口都可以（如 OpenAI、通义、智谱、硅基流动等）。留空则用本地轻量向量降级（效果较弱但可跑通）。",
+    "provider": "api",
+    "base_url": "",
+    "api_key": "",
+    "model": "text-embedding-3-small",
+    "dim": 1536,
+    "fallback": "local"
+  }
+}

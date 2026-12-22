@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CineFinder · 本地台词检索与剪辑</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1f2430; --muted: #6b7280;
+    --line: #e5e7eb; --accent: #2563eb; --accent-soft: #eff6ff;
+    --ok: #059669; --ok-soft: #ecfdf5; --warn: #d97706; --danger: #dc2626;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+         background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.5; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 24px;
+           display: flex; align-items: center; justify-content: space-between; }
+  .brand { font-size: 18px; font-weight: 600; }
+  .brand small { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 8px; }
+  .status { font-size: 12px; color: var(--muted); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--danger); }
+  .wrap { max-width: 1080px; margin: 24px auto; padding: 0 20px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+  .tab { padding: 10px 18px; cursor: pointer; border: none; background: none; color: var(--muted);
+         font-size: 14px; border-bottom: 2px solid transparent; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 500; }
+  .panel { display: none; } .panel.active { display: block; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+          padding: 20px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 14px; font-weight: 600; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
+  input[type=text], input[type=number], select {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+    font-size: 14px; font-family: inherit; background: #fff; color: var(--ink); }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  .row { display: flex; gap: 12px; } .row > * { flex: 1; min-width: 0; }
+  .btn { padding: 9px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+         color: var(--ink); cursor: pointer; font-size: 14px; font-family: inherit; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.primary:hover { opacity: .9; color: #fff; }
+  .btn.sm { padding: 5px 10px; font-size: 12px; }
+  .btn.danger { color: var(--danger); }
+  .actions { margin-top: 16px; display: flex; gap: 10px; align-items: center; }
+  .hint { font-size: 12px; color: var(--muted); }
+  .pathbox { display: flex; gap: 8px; }
+  .pathbox input { flex: 1; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .empty { color: var(--muted); padding: 24px; text-align: center; }
+  .hit { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;
+         cursor: pointer; transition: border-color .15s; }
+  .hit:hover { border-color: var(--accent); }
+  .hit.selected { border-color: var(--accent); background: var(--accent-soft); }
+  .hit-top { display: flex; justify-content: space-between; align-items: center; }
+  .hit-title { font-weight: 500; } .hit-time { color: var(--accent); font-family: monospace; font-size: 13px; }
+  .hit-text { margin-top: 6px; } .hit-meta { color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .toast { position: fixed; top: 20px; right: 20px; padding: 12px 18px; border-radius: 8px;
+           color: #fff; font-size: 13px; z-index: 99; opacity: 0; transition: opacity .2s; max-width: 420px; }
+  .toast.show { opacity: 1; } .toast.ok { background: var(--ok); } .toast.err { background: var(--danger); }
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 50;
+           align-items: center; justify-content: center; }
+  .modal.show { display: flex; }
+  .modal-box { background: var(--card); border-radius: var(--radius); width: 640px; max-width: 94vw;
+               max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; }
+  .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex;
+                justify-content: space-between; align-items: center; }
+  .modal-head h3 { margin: 0; font-size: 15px; }
+  .modal-body { padding: 16px 20px; overflow: auto; flex: 1; }
+  .modal-foot { padding: 12px 20px; border-top: 1px solid var(--line); display: flex;
+                justify-content: space-between; align-items: center; }
+  .fitem { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+  .fitem:hover { background: var(--bg); } .fitem .ico { width: 20px; text-align: center; color: var(--muted); }
+  .fitem .nm { flex: 1; } .fitem .sz { color: var(--muted); font-size: 11px; }
+  .code { background: #1f2430; color: #e5e7eb; padding: 12px; border-radius: 8px; font-family: monospace;
+          font-size: 12px; white-space: pre-wrap; word-break: break-all; margin-top: 10px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px;
+           background: var(--accent-soft); color: var(--accent); }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line);
+             border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .step { font-size: 12px; color: var(--muted); padding: 4px 0; }
+  .step b { color: var(--ink); font-weight: 500; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { padding: 3px 10px; border-radius: 20px; background: var(--bg); border: 1px solid var(--line);
+          font-size: 12px; }
+  .shits { margin-top: 4px; }
+  .shit { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .shit-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .shit-title { font-weight: 500; }
+  .shit-time { color: var(--accent); font-family: monospace; font-size: 13px; white-space: nowrap; }
+  .shit-text { margin-top: 6px; font-size: 13px; }
+  .shit-meta { color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .link-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .link-row input { flex: 1; font-size: 12px; padding: 6px 9px; }
+  .score { display: inline-block; padding: 1px 7px; border-radius: 20px; background: var(--ok-soft);
+           color: var(--ok); font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">CineFinder <small>本地台词检索与自动剪辑</small></div>
+  <div class="status" id="status">正在检测环境…</div>
+</header>
+
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab active" data-tab="smart">智能找片段</button>
+    <button class="tab" data-tab="library">片库</button>
+    <button class="tab" data-tab="import">导入片源</button>
+    <button class="tab" data-tab="search">台词检索</button>
+    <button class="tab" data-tab="clip">视频剪辑</button>
+  </div>
+
+  <!-- 智能找片段 -->
+  <section class="panel active" id="panel-smart">
+    <div class="card">
+      <h2>智能找片段 <span class="badge" id="smartMode">检测中…</span></h2>
+      <p class="hint">描述你要找的画面或输入类似歌词的文字，并圈定范围，程序会解析片单、下载字幕、语义定位片段与时间点，再让你关联本地片源自动剪辑。</p>
+      <label>查找范围（片名 / 系列 / 类型，如：漫威系列、喜剧电影、指环王）</label>
+      <input type="text" id="smartScope" placeholder="例如：漫威系列电影">
+      <label>要找的内容（一段描述 / 台词 / 类似歌词的文字）</label>
+      <input type="text" id="smartQuery" placeholder="例如：我是钢铁侠 / 把魔戒送到末日火山 / 曾经有一份真诚的爱情">
+      <div class="actions">
+        <button class="btn primary" id="doResolve">开始智能查找</button>
+        <span class="hint" id="smartHint"></span>
+      </div>
+    </div>
+    <div id="smartResult"></div>
+  </section>
+
+  <!-- 片库 -->
+  <section class="panel" id="panel-library">
+    <div class="card">
+      <h2>已导入片源 <button class="btn sm" id="refreshLib" style="float:right">刷新</button></h2>
+      <div id="movieList"><div class="empty">加载中…</div></div>
+    </div>
+  </section>
+
+  <!-- 导入 -->
+  <section class="panel" id="panel-import">
+    <div class="card">
+      <h2>导入本地片源</h2>
+      <p class="hint">选择视频即可建立检索索引；字幕文件<strong>选填</strong>——不填时会自动提取视频里的内嵌字幕轨。所有数据保存在本地 D 盘。</p>
+      <label>本地视频文件 <span style="color:var(--danger,#e5484d)">*</span></label>
+      <div class="pathbox"><input type="text" id="impVideo" placeholder="点击右侧按钮浏览选择">
+        <button class="btn" data-pick="impVideo" data-kind="video">浏览…</button></div>
+      <p class="hint" id="probeHint" style="margin-top:6px"></p>
+      <label>字幕文件（SRT / VTT，选填）</label>
+      <div class="pathbox"><input type="text" id="impSub" placeholder="留空则自动提取视频内嵌字幕轨">
+        <button class="btn" data-pick="impSub" data-kind="subtitle">浏览…</button></div>
+      <label>片名</label>
+      <input type="text" id="impMovie" placeholder="例如：测试片">
+      <div class="actions">
+        <button class="btn primary" id="doImport">导入</button>
+        <span class="hint" id="impHint"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 检索 -->
+  <section class="panel" id="panel-search">
+    <div class="card">
+      <h2>按台词检索</h2>
+      <div class="row">
+        <input type="text" id="q" placeholder="输入台词或关键词，如：Te quiero / 生日快乐">
+        <select id="qMovie" style="max-width:180px"><option value="all">全部片源</option></select>
+        <button class="btn primary" id="doSearch" style="max-width:100px">检索</button>
+      </div>
+      <div id="hits" style="margin-top:16px"></div>
+    </div>
+  </section>
+
+  <!-- 剪辑 -->
+  <section class="panel" id="panel-clip">
+    <div class="card">
+      <h2>按时间点剪辑</h2>
+      <p class="hint">可从「台词检索」结果点“送去剪辑”自动填入，也可手动输入时间点。</p>
+      <div class="row">
+        <div><label>片源</label><select id="clipMovie"></select></div>
+      </div>
+      <div class="row">
+        <div><label>入点</label><input type="text" id="clipStart" placeholder="00:00:08.380"></div>
+        <div><label>出点</label><input type="text" id="clipEnd" placeholder="00:00:12.630"></div>
+        <div style="max-width:140px"><label>外扩秒数</label><input type="number" id="clipPad" value="0.3" step="0.1" min="0"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div><label>精度</label>
+          <select id="clipMode"><option value="precise">精准（重编码，帧级准确）</option>
+            <option value="fast">快速（流拷贝，可能差半秒）</option></select></div>
+        <div><label>输出文件名</label><input type="text" id="clipOut" placeholder="clip.mp4"></div>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="doClip">开始剪辑</button>
+        <button class="btn" id="doDry">仅生成命令</button>
+        <span class="hint" id="clipHint"></span>
+      </div>
+      <div id="clipResult"></div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="picker">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>选择文件 <span class="badge" id="pickKind"></span></h3>
+      <button class="btn sm" id="pickClose">关闭</button>
+    </div>
+    <div class="modal-body">
+      <label>当前目录</label>
+      <div class="pathbox"><input type="text" id="pickPath"><button class="btn" id="pickGo">前往</button></div>
+      <div id="pickList" style="margin-top:12px"></div>
+    </div>
+    <div class="modal-foot">
+      <span class="hint">双击文件夹进入，单击文件选中</span>
+      <button class="btn primary" id="pickConfirm">选择</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let CONFIG = {}, MOVIES = [], selectedHit = null, pickTarget = null, pickKind = '', pickSelected = '';
+let SMART_STATUS = {}, SMART_HITS = [];
+
+function toast(msg, ok = true) {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast show ' + (ok ? 'ok' : 'err');
+  setTimeout(() => t.className = 'toast', 3500);
+}
+async function api(path, body) {
+  const opt = body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {};
+  const r = await fetch(path, opt);
+  return r.json();
+}
+function sizeFmt(n) { return n > 1048576 ? (n/1048576).toFixed(1)+' MB' : (n/1024).toFixed(0)+' KB'; }
+
+// tabs
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  $('panel-' + t.dataset.tab).classList.add('active');
+  if (t.dataset.tab === 'library') loadMovies();
+});
+
+// config
+async function loadConfig() {
+  CONFIG = await api('/api/config');
+  const s = $('status');
+  s.innerHTML = CONFIG.ffmpeg_ok
+    ? `<span class="dot ok"></span>ffmpeg 就绪 · 输出目录 ${CONFIG.output_dir}`
+    : `<span class="dot bad"></span>未找到 ffmpeg，剪辑将只生成命令`;
+  const sm = await api('/api/smart/status');
+  SMART_STATUS = sm;
+  const mode = $('smartMode');
+  if (mode) {
+    const ready = sm.tmdb && sm.subtitle && sm.embedding;
+    mode.textContent = ready ? '真实联网 + 大模型语义' : '演示数据 + 本地语义（填 config.json 可升级）';
+    mode.style.background = ready ? 'var(--ok-soft)' : 'var(--bg)';
+    mode.style.color = ready ? 'var(--ok)' : 'var(--muted)';
+  }
+}
+
+// movies
+async function loadMovies() {
+  const d = await api('/api/movies');
+  MOVIES = d.movies || [];
+  const box = $('movieList');
+  if (!MOVIES.length) { box.innerHTML = '<div class="empty">还没有片源，请到「导入片源」添加</div>'; }
+  else {
+    box.innerHTML = '<table><tr><th>ID</th><th>片名</th><th>字幕数</th><th>视频路径</th><th></th></tr>' +
+      MOVIES.map(m => `<tr><td>${m.id}</td><td>${esc(m.title)}</td><td>${m.cue_count}</td>
+        <td style="font-size:11px;color:var(--muted)">${esc(m.path)}</td>
+        <td><button class="btn sm danger" onclick="delMovie(${m.id})">删除</button></td></tr>`).join('') + '</table>';
+  }
+  // 同步下拉框
+  const opts = MOVIES.map(m => `<option value="${m.id}">${esc(m.title)}</option>`).join('');
+  $('qMovie').innerHTML = '<option value="all">全部片源</option>' + opts;
+  $('clipMovie').innerHTML = opts;
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+async function delMovie(id) {
+  if (!confirm('确认删除该片源及其字幕索引？')) return;
+  const r = await api('/api/delete', {movie_id: id});
+  toast(r.ok ? '已删除' : (r.error || '删除失败'), r.ok); loadMovies();
+}
+$('refreshLib').onclick = loadMovies;
+
+// picker
+function openPicker(target, kind) {
+  pickTarget = target; pickKind = kind; pickSelected = '';
+  $('pickKind').textContent = kind === 'video' ? '视频' : '字幕';
+  $('pickPath').value = CONFIG.project_root || '';
+  $('pickList').innerHTML = '';
+  $('picker').classList.add('show');
+  browse(CONFIG.project_root);
+}
+function browse(path) {
+  api('/api/browse', {path}).then(d => {
+    if (!d.ok) { toast(d.error || '浏览失败', false); return; }
+    $('pickPath').value = d.path;
+    let html = `<div class="fitem" data-path="${esc(d.path)}" data-dir="1"><span class="ico">↑</span>
+      <span class="nm">.. 返回上级</span></div>`;
+    d.dirs.forEach(x => html += `<div class="fitem" data-path="${esc(x.path)}" data-dir="1">
+      <span class="ico">📁</span><span class="nm">${esc(x.name)}</span></div>`);
+    d.files.forEach(x => {
+      const match = (pickKind === 'video' && x.kind === 'video') || (pickKind === 'subtitle' && x.kind === 'subtitle');
+      if (!match) return;
+      html += `<div class="fitem" data-path="${esc(x.path)}" data-dir="0">
+        <span class="ico">${x.kind === 'video' ? '🎬' : '📄'}</span>
+        <span class="nm">${esc(x.name)}</span><span class="sz">${sizeFmt(x.size)}</span></div>`;
+    });
+    $('pickList').innerHTML = html || '<div class="empty">该目录没有匹配的文件</div>';
+    $('pickList').querySelectorAll('.fitem').forEach(el => {
+      el.onclick = () => {
+        if (el.dataset.dir === '1') { browse(el.dataset.path); }
+        else {
+          $('pickList').querySelectorAll('.fitem').forEach(x => x.style.background = '');
+          el.style.background = 'var(--accent-soft)'; pickSelected = el.dataset.path;
+        }
+      };
+      el.ondblclick = () => { if (el.dataset.dir === '1') browse(el.dataset.path); };
+    });
+  });
+}
+document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => openPicker(b.dataset.pick, b.dataset.kind));
+$('pickClose').onclick = () => $('picker').classList.remove('show');
+$('pickGo').onclick = () => browse($('pickPath').value);
+$('pickConfirm').onclick = () => {
+  if (pickSelected) {
+    $(pickTarget).value = pickSelected;
+    $('picker').classList.remove('show');
+    if (pickTarget === 'impVideo') showProbe(pickSelected);
+  } else toast('请先单击选中一个文件', false);
+};
+
+// import
+let probeTimer = null;
+function showProbe(video) {
+  const el = $('probeHint');
+  el.textContent = '';
+  if (!video) return;
+  el.innerHTML = '<span class="spinner"></span> 正在探测内嵌字幕轨…';
+  api('/api/probe', {video}).then(d => {
+    if (d.ok && d.tracks.length) {
+      const t = d.tracks[0];
+      el.innerHTML = `✅ 检测到 ${d.tracks.length} 条内嵌字幕轨（${esc(t.codec)}${t.language ? ' / ' + esc(t.language) : ''}），留空字幕即可自动提取`;
+    } else if (d.ok) {
+      el.textContent = '⚠️ 未检测到内嵌字幕轨。如为硬字幕（烧录在画面里），请手动提供外挂 SRT/VTT 字幕。';
+    } else {
+      el.textContent = '';
+    }
+  }).catch(() => { el.textContent = ''; });
+}
+$('impVideo').addEventListener('input', () => {
+  clearTimeout(probeTimer);
+  probeTimer = setTimeout(() => showProbe($('impVideo').value.trim()), 400);
+});
+$('doImport').onclick = async () => {
+  const body = {subtitle: $('impSub').value.trim(), movie: $('impMovie').value.trim(), video: $('impVideo').value.trim()};
+  if (!body.movie || !body.video) { toast('请填写片名和视频路径', false); return; }
+  $('impHint').innerHTML = '<span class="spinner"></span> 导入中…';
+  const r = await api('/api/import', body);
+  $('impHint').textContent = '';
+  if (r.ok) {
+    const src = r.subtitle_source === 'embedded' ? '（自动提取内嵌字幕）' : '';
+    toast(`导入成功：${r.count} 条字幕${src}`);
+    loadMovies();
+  } else toast(r.error || '导入失败', false);
+};
+
+// search
+$('doSearch').onclick = async () => {
+  const q = $('q').value.trim();
+  if (!q) { toast('请输入查询内容', false); return; }
+  $('hits').innerHTML = '<div class="empty"><span class="spinner"></span> 检索中…</div>';
+  const r = await api('/api/search', {query: q, movie_id: $('qMovie').value, limit: 20});
+  if (!r.ok) { toast(r.error || '检索失败', false); return; }
+  if (!r.hits.length) { $('hits').innerHTML = '<div class="empty">没有命中，换个说法试试</div>'; return; }
+  $('hits').innerHTML = r.hits.map((h, i) => `<div class="hit" data-i="${i}">
+    <div class="hit-top"><span class="hit-title">${esc(h.title)}</span>
+      <span class="hit-time">${h.start_fmt} → ${h.end_fmt}</span></div>
+    <div class="hit-text">${esc(h.text)}</div>
+    <div class="hit-meta">${esc(h.path)} · ${h.source} · 相关度 ${h.score}</div>
+    <div style="margin-top:8px"><button class="btn sm" onclick="sendToClip(${i})">送去剪辑 →</button></div>
+  </div>`).join('');
+  window._hits = r.hits;
+};
+function sendToClip(i) {
+  const h = window._hits[i];
+  $('clipMovie').value = h.movie_id;
+  $('clipStart').value = h.start_fmt;
+  $('clipEnd').value = h.end_fmt;
+  document.querySelector('[data-tab="clip"]').click();
+  toast('已填入剪辑参数');
+}
+
+// clip
+async function doClip(dry) {
+  const body = {
+    movie_id: parseInt($('clipMovie').value),
+    start: $('clipStart').value.trim(), end: $('clipEnd').value.trim(),
+    padding: parseFloat($('clipPad').value) || 0,
+    fast: $('clipMode').value === 'fast',
+    output: '', dry_run: dry,
+  };
+  const name = $('clipOut').value.trim();
+  if (name) body.output = CONFIG.output_dir + '/' + (name.endsWith('.mp4') ? name : name + '.mp4');
+  if (!body.start || !body.end) { toast('请填写入点和出点', false); return; }
+  $('clipHint').innerHTML = '<span class="spinner"></span> ' + (dry ? '生成中…' : '剪辑中…');
+  $('clipResult').innerHTML = '';
+  const r = await api('/api/clip', body);
+  $('clipHint').textContent = '';
+  if (r.ok) {
+    toast(r.status === 'ok' ? '剪辑完成！' : '命令已生成');
+    $('clipResult').innerHTML = `<div class="card" style="margin-top:16px">
+      <h2>结果 <span class="badge">${r.status}</span></h2>
+      <div>区间：${r.start.toFixed(3)}s → ${r.end.toFixed(3)}s（时长 ${r.duration.toFixed(2)}s）</div>
+      <div>输出：${esc(r.output)}</div>
+      <div class="code">${esc(r.command)}</div>
+      ${r.note ? `<div class="hint" style="margin-top:8px">${esc(r.note)}</div>` : ''}
+    </div>`;
+  } else toast(r.error || '剪辑失败', false);
+}
+$('doClip').onclick = () => doClip(false);
+$('doDry').onclick = () => doClip(true);
+
+// ===== 智能找片段 =====
+$('doResolve').onclick = async () => {
+  const scope = $('smartScope').value.trim();
+  const query = $('smartQuery').value.trim();
+  if (!scope) { toast('请填写查找范围', false); return; }
+  $('smartHint').innerHTML = '<span class="spinner"></span> 正在解析片单、下载字幕、语义定位…';
+  $('smartResult').innerHTML = '';
+  const d = await api('/api/smart/resolve', {scope, query, top_k: 8});
+  $('smartHint').textContent = '';
+  if (!d.ok) { toast(d.error || '查找失败', false); return; }
+  SMART_HITS = d.hits || [];
+  renderSmart(d);
+  toast(`片单 ${d.entries.length} 部，命中 ${SMART_HITS.length} 个片段`);
+};
+
+function renderSmart(d) {
+  const notes = (d.notes || []).map(n => `<div class="step">· ${esc(n)}</div>`).join('');
+  const chips = (d.docs || []).map(x =>
+    `<span class="chip">${esc(x.title)} · ${x.cues}条 <span class="hint">[${esc(x.source)}]</span></span>`
+  ).join('');
+  let html = `<div class="card">
+    <h2>解析过程</h2>
+    ${notes}
+    <div class="chips">${chips || '<span class="hint">无字幕文档</span>'}</div>
+  </div>`;
+  if (!SMART_HITS.length) {
+    html += `<div class="card"><div class="empty">没有命中片段。换个描述或扩大范围试试。</div></div>`;
+  } else {
+    html += `<div class="card"><h2>命中片段（${SMART_HITS.length}） · 关联本地片源后可批量剪辑</h2><div class="shits">`;
+    SMART_HITS.forEach((h, i) => {
+      html += `<div class="shit" data-i="${i}">
+        <div class="shit-top">
+          <span class="shit-title">${esc(h.title)} <span class="score">匹配 ${h.score}</span></span>
+          <span class="shit-time">${esc(h.start_fmt)} → ${esc(h.end_fmt)}</span>
+        </div>
+        <div class="shit-text">${esc(h.text)}</div>
+        <div class="shit-meta">${esc(h.kind)} · ${esc(h.entry_id)}</div>
+        <div class="link-row">
+          <input type="text" id="smartVideo${i}" placeholder="关联本地片源路径（点右侧按钮浏览，或粘贴路径）">
+          <button class="btn sm" data-sv="${i}">浏览…</button>
+        </div>
+      </div>`;
+    });
+    html += `</div><div class="actions">
+      <button class="btn primary" id="doSmartClip">批量剪辑选中片段</button>
+      <button class="btn" id="doSmartDry">仅生成命令</button>
+      <span class="hint" id="smartClipHint"></span>
+    </div></div>`;
+  }
+  $('smartResult').innerHTML = html;
+
+  // 关联路径浏览按钮
+  document.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => {
+    const i = b.dataset.sv;
+    openPicker('smartVideo' + i, 'video');
+  });
+  if (SMART_HITS.length) {
+    $('doSmartClip').onclick = () => doSmartClip(false);
+    $('doSmartDry').onclick = () => doSmartClip(true);
+  }
+}
+
+function collectSmartItems() {
+  const items = [];
+  SMART_HITS.forEach((h, i) => {
+    const video = $('smartVideo' + i)?.value.trim();
+    items.push({entry_id: h.entry_id, title: h.title, video, start: h.start, end: h.end});
+  });
+  return items;
+}
+
+async function doSmartClip(dry) {
+  const items = collectSmartItems();
+  if (!items.some(x => x.video)) { toast('请至少为一个片段关联本地片源', false); return; }
+  const payload = {items, padding: 0.3, fast: false, dry_run: dry};
+  $('smartClipHint').innerHTML = '<span class="spinner"></span> ' + (dry ? '生成中…' : '批量剪辑中…');
+  const d = await api('/api/smart/clip', payload);
+  $('smartClipHint').textContent = '';
+  if (!d.ok) { toast(d.error || '剪辑失败', false); return; }
+  const rows = (d.results || []).map(r => `<div class="step">
+    ${r.ok ? '<span class="dot ok"></span>' : '<span class="dot bad"></span>'}
+    <b>${esc(r.title)}</b> — ${r.ok ? esc(r.output || '') : esc(r.error || '')}
+  </div>`).join('');
+  $('smartResult').insertAdjacentHTML('beforeend', `<div class="card" style="margin-top:16px">
+    <h2>批量剪辑结果</h2>${rows}</div>`);
+  toast(dry ? '命令已生成' : '批量剪辑完成');
+}
+
+// init
+loadConfig().then(loadMovies);
+</script>
+</body>
+</html>

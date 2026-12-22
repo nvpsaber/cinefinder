@@ -1,0 +1,28 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 本地数据库（含个人索引数据，不入库）
+*.sqlite3
+data/extracted/
+
+# 剪辑输出（体积大，不入库）
+output/
+
+# 测试用二进制视频（体积大，本地用 ffmpeg 生成，见 README）
+sample/*.mp4
+sample/*.mkv
+
+# 预览缓存
+*.miora
+
+# 真实密钥配置（只提交 config.example.json 模板）
+config.json
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
